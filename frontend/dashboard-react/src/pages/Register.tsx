@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { FaLeaf, FaEye, FaEyeSlash } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { authService } from "../core/authService"; 
 import "./Login.css";
 
+type FormState = {
+  name: string;
+  email: string;
+  password: string;
+  confirm: string;
+};
+
 function Register() {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<FormState>({
     name: "",
     email: "",
     password: "",
@@ -13,18 +21,46 @@ function Register() {
   });
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setForm((s) => ({ ...s, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.password !== form.confirm) {
-      alert("Las contraseñas no coinciden 😅");
+    setErrorMsg(null);
+
+    // Validaciones rápidas
+    if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
+      setErrorMsg("Completa todos los campos requeridos.");
       return;
     }
-    alert(`Usuario registrado: ${form.name}`);
+    if (form.password.length < 6) {
+      setErrorMsg("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (form.password !== form.confirm) {
+      setErrorMsg("Las contraseñas no coinciden 😅");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      await authService.register({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      });
+      // si todo va bien, el token ya está guardado
+      navigate("/dashboard", { replace: true });
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Error al registrar.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -39,7 +75,16 @@ function Register() {
           <div className="text-center mb-3">
             <FaLeaf size={45} color="#00c853" />
           </div>
-          <h4 className="text-center mb-4 fw-bold text-light">Crear cuenta</h4>
+          <h4 className="text-center mb-2 fw-bold text-light">Crear cuenta</h4>
+          <p className="text-center mb-4" style={{ color: "rgba(255,255,255,0.8)" }}>
+            Bienvenido al huerto digital 🌱
+          </p>
+
+          {errorMsg && (
+            <div className="alert alert-danger py-2" role="alert">
+              {errorMsg}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit}>
             <input
@@ -49,6 +94,8 @@ function Register() {
               className="form-control mb-3"
               value={form.name}
               onChange={handleChange}
+              disabled={submitting}
+              autoComplete="name"
             />
 
             <input
@@ -58,6 +105,8 @@ function Register() {
               className="form-control mb-3"
               value={form.email}
               onChange={handleChange}
+              disabled={submitting}
+              autoComplete="email"
             />
 
             <div className="mb-3 position-relative">
@@ -68,9 +117,11 @@ function Register() {
                 className="form-control pe-5"
                 value={form.password}
                 onChange={handleChange}
+                disabled={submitting}
+                autoComplete="new-password"
               />
               <span
-                onClick={() => setShowPass(!showPass)}
+                onClick={() => setShowPass((v) => !v)}
                 style={{
                   position: "absolute",
                   right: "12px",
@@ -79,6 +130,7 @@ function Register() {
                   cursor: "pointer",
                   color: "rgba(255,255,255,0.8)",
                 }}
+                aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
               >
                 {showPass ? <FaEyeSlash /> : <FaEye />}
               </span>
@@ -92,9 +144,11 @@ function Register() {
                 className="form-control pe-5"
                 value={form.confirm}
                 onChange={handleChange}
+                disabled={submitting}
+                autoComplete="new-password"
               />
               <span
-                onClick={() => setShowConfirm(!showConfirm)}
+                onClick={() => setShowConfirm((v) => !v)}
                 style={{
                   position: "absolute",
                   right: "12px",
@@ -103,6 +157,7 @@ function Register() {
                   cursor: "pointer",
                   color: "rgba(255,255,255,0.8)",
                 }}
+                aria-label={showConfirm ? "Ocultar confirmación" : "Mostrar confirmación"}
               >
                 {showConfirm ? <FaEyeSlash /> : <FaEye />}
               </span>
@@ -111,12 +166,14 @@ function Register() {
             <button
               type="submit"
               className="btn btn-success w-100 fw-bold py-2"
+              disabled={submitting}
               style={{
                 background: "linear-gradient(90deg, #00c853, #43a047)",
                 border: "none",
+                opacity: submitting ? 0.8 : 1,
               }}
             >
-              Registrarse
+              {submitting ? "Creando cuenta..." : "Registrarse"}
             </button>
 
             <Link
